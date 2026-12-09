@@ -1,0 +1,30 @@
+name: Deploy LifeEvents to Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifeevents-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-to-linux-vps:
+    runs-on: [self-hosted, linux, lifeevents-production]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Deploy Docker containers
+        run: |
+          docker compose \
+            --project-name lifeevents \
+            --env-file /srv/lifeevents/.env.production \
+            -f docker-compose.yml \
+            up -d --build --wait
+
+      - name: Verify deployment
+        run: docker compose --project-name lifeevents ps
