@@ -189,10 +189,13 @@ namespace Helper
         }
         public static DateTime ToTimeZone(this DateTime utcTime, TimeZoneInfo timeZone)
         {
-            if (utcTime.Kind != DateTimeKind.Utc)
-                utcTime = DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
-            return TimeZoneInfo.ConvertTime(utcTime, timeZone);
-            //return utcTime.AddMinutes(timeZone.BaseUtcOffset.TotalMinutes);
+            if (!string.IsNullOrEmpty(timezoneId))
+            {
+                var targetTimeZone = TimeZoneInfo.FindSystemTimeZoneById(timezoneId);
+                return utcTime.ToTimeZone(targetTimeZone);
+            }
+            else
+                return utcTime;
         }
         public static DateTime SpecifyTimeZone(this DateTime dateTime, string timezoneId)
         {
