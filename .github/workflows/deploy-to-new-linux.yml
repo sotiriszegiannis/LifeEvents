@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy-to-linux-vps:
-    runs-on: [self-hosted, linux, lifeevents-production]
+    runs-on: [self-hosted, linux, mvps-linux]
 
     steps:
       - name: Checkout code
