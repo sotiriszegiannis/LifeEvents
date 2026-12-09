@@ -18,7 +18,6 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Deployment", "Deployment", "{B2F72396-04D9-4E1B-AA7C-445B8D413CD6}"
 	ProjectSection(SolutionItems) = preProject
 		.env.development = .env.development
-		.env.production = .env.production
 		docker-compose.yml = docker-compose.yml
 	EndProjectSection
 EndProject
