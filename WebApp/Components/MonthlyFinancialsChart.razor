@@ -1,31 +1,41 @@
 ﻿@inject UsersRepository UsersRepository
 @inject MoneyRepository MoneyRepository
+@inject LifeEventsRepository LifeEventsRepository
+
 @using Plotly.Blazor
 @using Plotly.Blazor.LayoutLib
 @using Plotly.Blazor.Traces
+@using Repository.Helpers
 
 <MudDialog>
     <DialogContent>
-        <div style="max-height:80vh; overflow-y:auto;">
+        <div style="max-height:80vh; overflow-y:auto; overflow-x:hidden;">
+
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="4">
                     <MudPaper Class="pa-4">
                         <MudText Typo="Typo.caption">Total Income</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Success">@TotalIncome.ToString("N2")</MudText>
+                        <MudText Typo="Typo.h4" Color="Color.Success">
+                            @TotalIncome.ToString("N2") EUR
+                        </MudText>
                     </MudPaper>
                 </MudItem>
 
                 <MudItem xs="12" sm="4">
                     <MudPaper Class="pa-4">
                         <MudText Typo="Typo.caption">Total Expenses</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Error">@TotalExpense.ToString("N2")</MudText>
+                        <MudText Typo="Typo.h4" Color="Color.Error">
+                            @TotalExpense.ToString("N2") EUR
+                        </MudText>
                     </MudPaper>
                 </MudItem>
+
                 <MudItem xs="12" sm="4">
                     <MudPaper Class="pa-4">
                         <MudText Typo="Typo.caption">Balance</MudText>
-                        <MudText Typo="Typo.h4" Color="@(Balance >= 0 ? Color.Success : Color.Error)">
-                            @Balance.ToString("N2")
+                        <MudText Typo="Typo.h4"
+                                 Color="@(Balance >= 0 ? Color.Success : Color.Error)">
+                            @Balance.ToString("N2") EUR
                         </MudText>
                     </MudPaper>
                 </MudItem>
@@ -33,49 +43,115 @@
 
             <PlotlyChart Data="@Data"
                          Layout="@ChartLayout"
-                         OnClick="OnPointClick"
                          Style="width:100%;height:300px;" />
-            <MudChipSet SingleSelection="true" @bind-SelectedValue="_selectedMonth">
+
+            <MudChipSet T="DateTime"
+                        SelectionMode="SelectionMode.SingleSelection"
+                        SelectedValue="@_selectedMonth">
+
                 @foreach (var m in Months)
                 {
-                    <MudChip Value="m" OnClick="@(() => SelectMonth(m))">
-                        @m.ToString("MMM-''yy")
+                    <MudChip T="DateTime"
+                             Value="@m"
+                             OnClick="@(() => SelectMonth(m))">
+                        @m.ToString("MMM-yy")
                     </MudChip>
                 }
             </MudChipSet>
 
-            <MudPaper Class="pa-2 mb-2" Elevation="0" Style="background-color:#f5f5f5">
+            <MudPaper Class="pa-2 mb-2"
+                      Elevation="0"
+                      Style="background-color:#f5f5f5">
+
                 <MudGrid Dense="true">
                     <MudItem xs="4">
                         <MudText Typo="Typo.caption">Income</MudText>
-                        <MudText Typo="Typo.subtitle2" Color="Color.Success">@MonthIncome.ToString("N2")</MudText>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Success">
+                            @MonthIncome.ToString("N2") EUR
+                        </MudText>
                     </MudItem>
+
                     <MudItem xs="4">
                         <MudText Typo="Typo.caption">Expense</MudText>
-                        <MudText Typo="Typo.subtitle2" Color="Color.Error">@MonthExpense.ToString("N2")</MudText>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Error">
+                            @MonthExpense.ToString("N2") EUR
+                        </MudText>
                     </MudItem>
+
                     <MudItem xs="4">
                         <MudText Typo="Typo.caption">Balance</MudText>
-                        <MudText Typo="Typo.subtitle2" Color="@(MonthBalance >= 0 ? Color.Success : Color.Error)">
-                            @MonthBalance.ToString("N2")
+                        <MudText Typo="Typo.subtitle2"
+                                 Color="@(MonthBalance >= 0 ? Color.Success : Color.Error)">
+                            @MonthBalance.ToString("N2") EUR
                         </MudText>
                     </MudItem>
                 </MudGrid>
-            </MudPaper>
 
+            </MudPaper>
 
             @if (IsLoading)
             {
                 <div class="d-flex justify-center pa-6">
-                    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+                    <MudProgressCircular Indeterminate="true"
+                                         Size="Size.Large" />
                 </div>
             }
             else
             {
-                <PlotlyChart @bind-Data="TagData"
+                <PlotlyChart @key="_selectedMonth"
+                             @bind-Data="TagData"
                              @bind-Layout="TagLayout"
-                             @ref="TagChart"
                              Style="width:100%;height:380px;" />
+
+                @if (MonthlyHierarchy != null)
+                {
+                    <LifeEventTagCharts @key="MonthlyHierarchy"
+                                        Node="@MonthlyHierarchy"
+                                        FirstLayerOnly="true" />
+                }
+
+                @if (TopTags.Any())
+                {
+                    <div class="mt-4">
+
+                        <h5>Top Tag Analysis</h5>
+
+                        <MudChipSet T="int?"
+                                    SelectionMode="SelectionMode.SingleSelection"
+                                    SelectedValue="@SelectedTagId">
+
+                            @foreach (var tag in TopTags)
+                            {
+                                <MudChip T="int?"
+                                         Value="@((int?)tag.Id)"
+                                         Disabled="@IsAnalyzingTag"
+                                         Color="@(SelectedTagId == tag.Id
+                                                                                                                     ? Color.Primary
+                                                                                                                     : Color.Default)"
+                                         OnClick="@(() => AnalyzeTag(tag))">
+
+                                    @tag.Name
+
+                                </MudChip>
+                            }
+                        </MudChipSet>
+
+                        @if (IsAnalyzingTag)
+                        {
+                            <div class="d-flex justify-center pa-4">
+                                <MudProgressCircular Indeterminate="true" />
+                            </div>
+                        }
+                        else if (SelectedTagHierarchy != null)
+                        {
+                            <div class="mt-3">
+                                <LifeEventTagCharts @key="SelectedTagHierarchy"
+                                                    Node="@SelectedTagHierarchy" />
+                            </div>
+                        }
+
+                    </div>
+                }
             }
 
         </div>
@@ -83,19 +159,26 @@
 </MudDialog>
 
 @code {
+    private LifeEventTagNode? MonthlyHierarchy;
+    private List<TagRDTO> TopTags = new();
+    private LifeEventTagNode? SelectedTagHierarchy;
+    private int? SelectedTagId;
+
     private List<DateTime> Months = new();
-    private PlotlyChart? TagChart;
     private DateTime _selectedMonth;
 
     private string Title { get; set; } = "Monthly Totals";
-    private string[] XAxisLabels { get; set; } = Array.Empty<string>();
-    private double[] IncomeValues { get; set; } = Array.Empty<double>();
-    private double[] ExpenseValues { get; set; } = Array.Empty<double>();
+
+    private string[] XAxisLabels = Array.Empty<string>();
+    private double[] IncomeValues = Array.Empty<double>();
+    private double[] ExpenseValues = Array.Empty<double>();
 
     private IList<ITrace> Data = new List<ITrace>();
     private Layout ChartLayout = new();
+
     private IList<ITrace> TagData = new List<ITrace>();
     private Layout TagLayout = new();
+
     private UserRDTO User = null;
 
     private float TotalIncome;
@@ -106,34 +189,64 @@
     private double MonthExpense;
     private double MonthBalance;
 
-    private List<MoneyTransactionPerMonthRDTO> IncomeStats;
-    private List<MoneyTransactionPerMonthRDTO> ExpenseStats;
+    private List<MoneyTransactionPerMonthRDTO> IncomeStats = new();
+    private List<MoneyTransactionPerMonthRDTO> ExpenseStats = new();
 
     private bool IsLoading;
+    private bool IsAnalyzingTag;
 
     protected override async Task OnInitializedAsync()
     {
         var user = await UsersRepository.Get();
-        User = new UserRDTO()
+
+        User = new UserRDTO
         {
             Id = user.Id,
             TimeZone = user.TimeZone,
             Name = user.Name
-        };        
+        };
+
+        var from = DateTime.UtcNow.AddYears(-1);
+        var to = DateTime.UtcNow.AddDays(1);
+
         IncomeStats = await MoneyRepository.GetPerMonth(
-            DateTime.UtcNow.AddYears(-1),
-            DateTime.UtcNow.AddDays(1),
+            from,
+            to,
             User,
-        Domain.MoneyTransactionTypeEnum.Income);
-        XAxisLabels = IncomeStats.Select(x => x.Month.ToString("MMM-''yy")).ToArray();
-        IncomeValues = IncomeStats.Select(x => (double)x.Amount).ToArray();
+            Domain.MoneyTransactionTypeEnum.Income);
 
         ExpenseStats = await MoneyRepository.GetPerMonth(
-            DateTime.UtcNow.AddYears(-1),
-            DateTime.UtcNow.AddDays(1),
+            from,
+            to,
             User,
-        Domain.MoneyTransactionTypeEnum.Expense);
-        ExpenseValues = ExpenseStats.Select(x => (double)x.Amount).ToArray();
+            Domain.MoneyTransactionTypeEnum.Expense);
+
+        Months = IncomeStats
+            .Select(x => x.Month)
+            .Concat(ExpenseStats.Select(x => x.Month))
+            .Select(x => new DateTime(x.Year, x.Month, 1))
+            .Distinct()
+            .OrderBy(x => x)
+            .ToList();
+
+        XAxisLabels = Months
+            .Select(x => x.ToString("MMM-yy"))
+            .ToArray();
+
+        IncomeValues = Months
+            .Select(m => (double)IncomeStats
+                .Where(x => x.Month.Year == m.Year
+                         && x.Month.Month == m.Month)
+                .Sum(x => x.Amount))
+            .ToArray();
+
+        ExpenseValues = Months
+            .Select(m => (double)ExpenseStats
+                .Where(x => x.Month.Year == m.Year
+                         && x.Month.Month == m.Month)
+                .Sum(x => x.Amount))
+            .ToArray();
+
         ChartLayout = new Layout
         {
             Title = new Title { Text = Title }
@@ -144,61 +257,192 @@
             new Scatter
             {
                 Name = "Income",
-                Mode = Plotly.Blazor.Traces.ScatterLib.ModeFlag.Lines | Plotly.Blazor.Traces.ScatterLib.ModeFlag.Markers,
-                Line = new Plotly.Blazor.Traces.ScatterLib.Line { Color = "green" },
-                Marker = new Plotly.Blazor.Traces.ScatterLib.Marker { Color = "green" },
+
+                Mode = Plotly.Blazor.Traces.ScatterLib.ModeFlag.Lines
+                     | Plotly.Blazor.Traces.ScatterLib.ModeFlag.Markers,
+
+                Line = new Plotly.Blazor.Traces.ScatterLib.Line
+                {
+                    Color = "green"
+                },
+
+                Marker = new Plotly.Blazor.Traces.ScatterLib.Marker
+                {
+                    Color = "green"
+                },
+
                 X = XAxisLabels.Cast<object>().ToArray(),
                 Y = IncomeValues.Cast<object>().ToArray()
             },
+
             new Scatter
             {
                 Name = "Expenses",
-                Mode = Plotly.Blazor.Traces.ScatterLib.ModeFlag.Lines | Plotly.Blazor.Traces.ScatterLib.ModeFlag.Markers,
-                Line = new Plotly.Blazor.Traces.ScatterLib.Line { Color = "red" },
-                Marker = new Plotly.Blazor.Traces.ScatterLib.Marker { Color = "red" },
+
+                Mode = Plotly.Blazor.Traces.ScatterLib.ModeFlag.Lines
+                     | Plotly.Blazor.Traces.ScatterLib.ModeFlag.Markers,
+
+                Line = new Plotly.Blazor.Traces.ScatterLib.Line
+                {
+                    Color = "red"
+                },
+
+                Marker = new Plotly.Blazor.Traces.ScatterLib.Marker
+                {
+                    Color = "red"
+                },
+
                 X = XAxisLabels.Cast<object>().ToArray(),
                 Y = ExpenseValues.Cast<object>().ToArray()
             }
         };
 
-        TotalIncome = IncomeStats.Sum(p=>p.Amount);
+        TotalIncome = IncomeStats.Sum(p => p.Amount);
         TotalExpense = ExpenseStats.Sum(p => p.Amount);
         Balance = TotalIncome - TotalExpense;
 
-        Months = IncomeStats.Select(x => x.Month.Date).Distinct().OrderBy(x => x).ToList();
-        _selectedMonth = Months.Last(); // default: latest
-        await LoadMonth(_selectedMonth);        
-
-        await base.OnInitializedAsync();
+        if (Months.Any())
+        {
+            await LoadMonth(Months.Last());
+        }
     }
-    private async Task SelectMonth(DateTime month) => await LoadMonth(month);
+
+    private async Task SelectMonth(DateTime month)
+    {
+        if (IsLoading || IsAnalyzingTag)
+            return;
+
+        await LoadMonth(month);
+    }
+
     private async Task LoadMonth(DateTime month)
     {
+        _selectedMonth = month;
         IsLoading = true;
-        var from = new DateTime(month.Year, month.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        var to = from.AddMonths(1);
 
-        var items = await MoneyRepository.Get10MostTagsPerMonth(from, to, User);
+        SelectedTagId = null;
+        SelectedTagHierarchy = null;
+        MonthlyHierarchy = null;
+        TopTags.Clear();
 
-        var x = items.Select(i => (object)i.Name).ToArray();
-
-        TagData = new List<ITrace>
+        try
         {
-            new Bar { Name="Expenses", X=x, Y=items.Select(i => (object)(double)i.ExpenseAmount).ToArray() },
-            new Bar { Name="Income",   X=x, Y=items.Select(i => (object)(double)i.IncomeAmount).ToArray() }
-        };
+            var from = new DateTime(
+                month.Year,
+                month.Month,
+                1,
+                0, 0, 0,
+                DateTimeKind.Utc);
 
-        TagLayout = new Layout
+            var to = from.AddMonths(1);
+
+            var items = await MoneyRepository
+                .Get10MostTagsPerMonth(from, to, User);
+
+            TopTags = items
+                .Select(p => new TagRDTO
+                {
+                    Id = p.Id,
+                    Name = p.Name
+                })
+                .ToList();
+
+            var x = items
+                .Select(i => (object)i.Name)
+                .ToArray();
+
+            TagData = new List<ITrace>
+            {
+                new Bar
+                {
+                    Name = "Expenses",
+                    X = x,
+                    Y = items
+                        .Select(i => (object)(double)i.ExpenseAmount)
+                        .ToArray()
+                },
+
+                new Bar
+                {
+                    Name = "Income",
+                    X = x,
+                    Y = items
+                        .Select(i => (object)(double)i.IncomeAmount)
+                        .ToArray()
+                }
+            };
+
+            TagLayout = new Layout
+            {
+                Title = new Title
+                {
+                    Text = $"By Tag ({month:MMM-yy})"
+                },
+
+                BarMode = Plotly.Blazor.LayoutLib.BarModeEnum.Group
+            };
+
+            MonthIncome = IncomeStats
+                .Where(p => p.Month.Year == month.Year
+                         && p.Month.Month == month.Month)
+                .Sum(p => p.Amount);
+
+            MonthExpense = ExpenseStats
+                .Where(p => p.Month.Year == month.Year
+                         && p.Month.Month == month.Month)
+                .Sum(p => p.Amount);
+
+            MonthBalance = MonthIncome - MonthExpense;
+
+            var localFrom = new DateTime(month.Year, month.Month, 1);
+            var localTo = localFrom.AddMonths(1);
+
+            var monthlyLifeEvents = await LifeEventsRepository
+                .GetAllForPeriod(localFrom, localTo);
+
+            MonthlyHierarchy = new LifeEventTagHierarchyBuilder()
+                .Build(monthlyLifeEvents
+                    .Where(e => e.MoneyTransaction != null)
+                    .ToList());
+
+            if (TopTags.Any())
+            {
+                await AnalyzeTag(TopTags.First());
+            }
+        }
+        finally
         {
-            Title = new Title { Text = $"By Tag ({month:MMM-''yy})" },
-            BarMode = Plotly.Blazor.LayoutLib.BarModeEnum.Group
-        };
-        MonthIncome = IncomeStats.Where(p => p.Month.Year == month.Year && p.Month.Month == month.Month).FirstOrDefault()!.Amount;
-        MonthExpense = ExpenseStats.Where(p => p.Month.Year == month.Year && p.Month.Month == month.Month).FirstOrDefault()!.Amount;
-        MonthBalance = MonthIncome - MonthExpense;
-        IsLoading = false;
-        await InvokeAsync(StateHasChanged);
-        if (TagChart != null)
-            await TagChart.React();
+            IsLoading = false;
+        }
+    }
+
+    private async Task AnalyzeTag(TagRDTO tag)
+    {
+        if (IsAnalyzingTag)
+            return;
+
+        IsAnalyzingTag = true;
+        SelectedTagId = tag.Id;
+        SelectedTagHierarchy = null;
+
+        try
+        {
+            var from = new DateTime(
+                _selectedMonth.Year,
+                _selectedMonth.Month,
+                1);
+
+            var to = from.AddMonths(1);
+
+            var lifeEvents = await LifeEventsRepository
+                .GetAllForTag(tag.Id, from, to);
+
+            SelectedTagHierarchy = new LifeEventTagHierarchyBuilder()
+                .Build(tag, lifeEvents);
+        }
+        finally
+        {
+            IsAnalyzingTag = false;
+        }
     }
 }

@@ -19,14 +19,18 @@ namespace Repository
         {
             return Mapper.Map<List<Tag>, List<TagRDTO>>(await base.GetAll());
         }
-        public async Task<TagSummaryRDTO> GetSummary(int id,DateTime from,DateTime to,UserRDTO user)
+        public async Task<TagRDTO> GetById(int id)
+        {
+            return await base.Get(id, p => new TagRDTO { Id = p.Id, Name = p.Name });
+        }
+        public async Task<TagSummaryRDTO> GetSummary(int id, DateTime from, DateTime toExclusive, UserRDTO user)
         {
             using (DbContext db = await GetDbContext())
             {
                 var utcFrom = from.FromIanaTimeZone(user.TimeZone);
-                var utcTo = to.FromIanaTimeZone(user.TimeZone);
+                var utcToExclusive = toExclusive.FromIanaTimeZone(user.TimeZone);
                 var lEvents = (db as AppDbContext).LifeEvents
-                                .Where(p => p.From >= utcFrom && p.To <= utcTo && p.Tags.Any(x => x.Id == id))
+                                .Where(p => p.From >= utcFrom && p.From < utcToExclusive && p.To <= utcToExclusive && p.Tags.Any(x => x.Id == id))
                                 .Select(p => new { p.MoneyTransaction, p })
                                 .ToList();
                  return new TagSummaryRDTO()
@@ -36,8 +40,9 @@ namespace Repository
                     Minutes= (int)lEvents.Sum(x=> x.p.From.GetTotalMinutes(x.p.To)),
                     Occurences=lEvents.Count(),
                     From=from,
-                    To=to
-                };
+                    To=toExclusive,
+                    TagId = id
+                 };
             }
         }
     }

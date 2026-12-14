@@ -1,0 +1,86 @@
+@page "/tags/{TagId:int}/statistics"
+@inject UsersRepository UsersRepository
+@inject TagsRepository TagsRepository
+@inject DateFilters DateFilters
+@inject IMapper Mapper
+
+<PageTitle>@(Tag?.Name ?? "Tag statistics")</PageTitle>
+
+@if (Tag == null)
+{
+	<p>Tag not found.</p>
+}
+else if (Stats != null)
+{
+	<div style="padding:1em;">
+		<div style="margin-bottom:0.5em">
+			<h4 class="mt-1 mb-1">@Tag.Name</h4>
+			<p class="mb-0 text-muted">
+				<span class="text-nowrap">Statistics of @SelectedUtcDay.ToString("MMMM yyyy")</span>
+			</p>
+		</div>
+		<MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-6">
+			<MudTabPanel Text="@SelectedUtcDay.ToString("dddd, dd")">
+				<MudText>
+					<StatisticsTagSummary TagSummary="Stats.DaySummary" From="Stats.DaySummary.From" To="Stats.DaySummary.To"></StatisticsTagSummary>
+				</MudText>
+			</MudTabPanel>
+			<MudTabPanel Text="Week">
+				<MudText>
+					<StatisticsTagSummary TagSummary="Stats.WeekSummary" From="Stats.WeekSummary.From" To="Stats.WeekSummary.To"></StatisticsTagSummary>
+				</MudText>
+			</MudTabPanel>
+			<MudTabPanel Text="Month">
+				<MudText>
+					<StatisticsTagSummary TagSummary="Stats.MonthSummary" From="Stats.MonthSummary.From" To="Stats.MonthSummary.To"></StatisticsTagSummary>
+				</MudText>
+			</MudTabPanel>
+			<MudTabPanel Text="Total">
+				<MudText>
+					<StatisticsTagSummary TagSummary="Stats.TotalSummary" ShowFrom="true"></StatisticsTagSummary>
+				</MudText>
+			</MudTabPanel>
+		</MudTabs>
+	</div>
+}
+
+@code {
+	[Parameter]
+	public int TagId { get; set; }
+
+	[Parameter]
+	[SupplyParameterFromQuery(Name = "date")]
+	public DateTime? UtcDay { get; set; }
+
+	private TagRDTO Tag { get; set; }
+	private _Stats Stats { get; set; }
+	private DateTime SelectedUtcDay => UtcDay ?? DateTime.UtcNow;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		Tag = await TagsRepository.GetById(TagId);
+		if (Tag == null)
+		{
+			Stats = null;
+			return;
+		}
+
+		var user = await UsersRepository.Get();
+		var dateFilters = DateFilters.Get(SelectedUtcDay);
+		Stats = new _Stats
+		{
+			DaySummary = Mapper.Map<TagSummaryRDTO, TagSummary>(await TagsRepository.GetSummary(Tag.Id, dateFilters.StartOfDay, dateFilters.EndOfDayExclusive, user)),
+			WeekSummary = Mapper.Map<TagSummaryRDTO, TagSummary>(await TagsRepository.GetSummary(Tag.Id, dateFilters.StartOfWeek, dateFilters.EndOfWeekExclusive, user)),
+			MonthSummary = Mapper.Map<TagSummaryRDTO, TagSummary>(await TagsRepository.GetSummary(Tag.Id, dateFilters.StartOfMonth, dateFilters.EndOfMonthExclusive, user)),
+			TotalSummary = Mapper.Map<TagSummaryRDTO, TagSummary>(await TagsRepository.GetSummary(Tag.Id, default(DateTime), dateFilters.EndOfMonthExclusive, user))
+		};
+	}
+
+	public class _Stats
+	{
+		public TagSummary DaySummary { get; set; }
+		public TagSummary WeekSummary { get; set; }
+		public TagSummary MonthSummary { get; set; }
+		public TagSummary TotalSummary { get; set; }
+	}
+}

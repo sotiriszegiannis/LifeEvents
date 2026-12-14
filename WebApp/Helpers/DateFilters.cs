@@ -50,7 +50,14 @@ namespace WebApp
                 {                    
                     return UtcDay.ToIanaTimeZone(UserTimeZone).GetEndOfDayDate();
                 }
-            }            
+            }
+            public DateTime EndOfDayExclusive
+            {
+                get
+                {
+                    return UtcDay.ToIanaTimeZone(UserTimeZone).GetStartOfDayDate().AddDays(1);
+                }
+            }
             public DateTime StartOfWeek
             {
                 get
@@ -65,6 +72,13 @@ namespace WebApp
                     return UtcDay.ToIanaTimeZone(UserTimeZone).GetLastDayOfWeek();
                 }
             }
+            public DateTime EndOfWeekExclusive
+            {
+                get
+                {
+                    return UtcDay.ToIanaTimeZone(UserTimeZone).GetFirstDayOfWeek().AddDays(7);
+                }
+            }
             public DateTime StartOfMonth
             {
                 get
@@ -77,6 +91,14 @@ namespace WebApp
                 get
                 {
                     return UtcDay.ToIanaTimeZone(UserTimeZone).GetLastDayOfMonth();
+                }
+            }
+            public DateTime EndOfMonthExclusive
+            {
+                get
+                {
+                    var userTimeZoneDay = UtcDay.ToIanaTimeZone(UserTimeZone);
+                    return new DateTime(userTimeZoneDay.Year, userTimeZoneDay.Month, 1).AddMonths(1);
                 }
             }
         }

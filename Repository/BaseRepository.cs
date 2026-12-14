@@ -160,9 +160,16 @@ namespace Repository
         protected async Task<List<DbEntity>> GetAllWithCriteria(Expression<Func<DbEntity, bool>> where)
         {
             List<DbEntity> entities = new List<DbEntity>();
-            using (DbContext db = await GetDbContext())
+            try
             {
-                entities = GetDbSet(db).AsQueryable().Where(where).ToList();
+                using (DbContext db = await GetDbContext())
+                {
+                    entities = GetDbSet(db).AsQueryable().Where(where).ToList();
+                }
+            }
+            catch (Exception ex)
+            {
+                throw ex;
             }
             //if (JsonParserInfo.ParseJsonProperties)
             //    entities.ForEach(p => ParseEntityWithJsonProperties(p));

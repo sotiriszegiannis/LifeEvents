@@ -1,0 +1,56 @@
+﻿@using Repository.Helpers
+@inject LifeEventsRepository LifeEventsRepository
+@if (Hierarchy != null)
+{
+    <LifeEventTagCharts Node="@Hierarchy" />
+}
+<div class="list-group">
+    @foreach (var lifeEvent in LifeEvents)
+    {
+        <div class="list-group-item">
+            <div class="d-flex justify-content-between align-items-center">
+                <strong>@lifeEvent.Title</strong>
+                <small class="text-muted">
+                    @lifeEvent.From?.ToString("dd/MM/yyyy HH:mm")
+                </small>
+            </div>
+
+            <div>@lifeEvent.Description</div>
+
+            <small class="text-muted">
+                @lifeEvent.Location                
+                @if (lifeEvent.MoneyTransaction != null)
+                {
+                    <span> · @lifeEvent.MoneyTransaction.Amount.ToString("N2") €</span>
+                }
+            </small>
+        </div>
+    }
+</div>
+
+@code {
+    private List<LifeEventRDTO> LifeEvents { get; set; } = new();
+
+    private LifeEventTagNode Hierarchy { get; set; }
+
+    [Parameter]
+    public int TagId { get; set; }
+    [Parameter]
+    public DateTime From { get; set; }
+    [Parameter]
+    public DateTime To { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        LifeEvents = await LifeEventsRepository.GetAllForTag(TagId, From, To);
+
+        var rootTag = LifeEvents
+            .SelectMany(p => p.Tags)
+            .FirstOrDefault(p => p.Id == TagId);
+
+        Hierarchy = rootTag == null
+            ? null!
+            : new LifeEventTagHierarchyBuilder()
+                .Build(rootTag, LifeEvents)!;
+    }
+}

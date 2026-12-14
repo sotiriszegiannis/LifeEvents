@@ -1,0 +1,96 @@
+﻿@using Domain
+@using Repository.Helpers
+
+@if (Node != null && (Node.HasChildren || FirstLayerOnly))
+{
+    var expenses = _breakdownBuilder.Build(
+        Node, MoneyTransactionTypeEnum.Expense);
+
+    var incomes = _breakdownBuilder.Build(
+        Node, MoneyTransactionTypeEnum.Income);
+
+    var hasExpenses = expenses.Count > 0;
+    var hasIncomes = incomes.Count > 0;
+
+    var columnClass = hasExpenses && hasIncomes
+        ? "col-12 col-md-6"
+        : "col-12";
+
+    @if (hasExpenses || hasIncomes)
+    {
+        <div class="card mb-3"
+             style="min-width:0; max-width:100%;">
+
+            <div class="card-body">
+
+                <h5 class="card-title">@Node.Tag.Name</h5>
+
+                <div class="row">
+
+                    @if (hasExpenses)
+                    {
+                        <div class="@columnClass text-center mb-3"
+                             style="min-width:0; max-width:100%; overflow:hidden;">
+
+                            <h6 class="text-danger">
+                                Expenses (@expenses.Values.Sum().ToString("N2") EUR)
+                            </h6>
+
+                            <MudChart ChartType="ChartType.Pie"
+                                      InputData="@expenses.Values.ToArray()"
+                                      InputLabels="@GetLabels(expenses)"
+                                      Width="100%"
+                                      Height="300px" />
+
+                        </div>
+                    }
+
+                    @if (hasIncomes)
+                    {
+                        <div class="@columnClass text-center mb-3"
+                             style="min-width:0; max-width:100%; overflow:hidden;">
+
+                            <h6 class="text-success">
+                                Income (@incomes.Values.Sum().ToString("N2") EUR)
+                            </h6>
+
+                            <MudChart ChartType="ChartType.Pie"
+                                      InputData="@incomes.Values.ToArray()"
+                                      InputLabels="@GetLabels(incomes)"
+                                      Width="100%"
+                                      Height="300px" />
+
+                        </div>
+                    }
+
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (!FirstLayerOnly)
+    {
+        @foreach (var child in Node.Children)
+        {
+            <LifeEventTagCharts Node="@child" />
+        }
+    }
+}
+
+@code {
+    [Parameter]
+    public LifeEventTagNode Node { get; set; }
+
+    [Parameter]
+    public bool FirstLayerOnly { get; set; }
+
+    private readonly LifeEventTagFinancialBreakdownBuilder
+        _breakdownBuilder = new();
+
+    private string[] GetLabels(Dictionary<string, double> breakdown)
+    {
+        return breakdown
+            .Select(p => $"{p.Key} ({p.Value:N2} EUR)")
+            .ToArray();
+    }
+}

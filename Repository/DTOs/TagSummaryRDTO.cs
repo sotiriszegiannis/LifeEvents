@@ -8,5 +8,6 @@
         public int Expenses { get; set; }
         public DateTime From { get; set; }
         public DateTime To { get; set; }
+        public int TagId { get; set; }
     }
 }

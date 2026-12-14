@@ -37,7 +37,20 @@ namespace Repository
             var userTimeZone = UsersRepository.Get().Result.TimeZone;
             var endOfDay = startedAt.AddDays(1).GetEndOfDayDate().FromIanaTimeZone(userTimeZone);
             return Mapper.Map<List<LifeEvent>, List<LifeEventRDTO>>(await base.GetAllWithCriteria(p => p.From >= startedAt && p.From <= endOfDay)!);
-        }        
+        }
+        public async Task<List<LifeEventRDTO>> GetAllForPeriod(DateTime startedAt, DateTime endedAt)
+        {
+            var userTimeZone = UsersRepository.Get().Result.TimeZone;
+            var endOfPeriod = endedAt.FromIanaTimeZone(userTimeZone);
+            return Mapper.Map<List<LifeEvent>, List<LifeEventRDTO>>(await base.GetAllWithCriteria(p => p.From >= startedAt && p.From <= endOfPeriod)!);
+        }
+        public async Task<List<LifeEventRDTO>> GetAllForTag(int tagId, DateTime from, DateTime toExclusive)
+        {
+            var userTimeZone = UsersRepository.Get().Result.TimeZone;
+            var utcFrom = from.FromIanaTimeZone(userTimeZone);
+            var utcToExclusive = toExclusive.FromIanaTimeZone(userTimeZone);
+            return Mapper.Map<List<LifeEvent>, List<LifeEventRDTO>>(await base.GetAllWithCriteria(p => p.Tags.Any(x => x.Id == tagId) && p.From >= utcFrom && p.From < utcToExclusive && p.To <= utcToExclusive)!);
+        }
         public async Task<List<LifeEventRDTO>> GetAll()
         {
             return Mapper.Map<List<LifeEvent>, List<LifeEventRDTO>>(await base.GetAll()!);
@@ -67,8 +80,14 @@ namespace Repository
             if (lifeEvent.Id == 0)
             {
                 lifeEvent = new LifeEvent();
-                lifeEvent.From = (!lifeEventDTO.From.HasValue ? DateTime.UtcNow.AddMinutes(-lifeEventDTO.DurationInMinutes) : lifeEventDTO.From.Value).FromIanaTimeZone(timeZone);
-                lifeEvent.To = (!lifeEventDTO.To.HasValue ? lifeEvent.From.AddMinutes(lifeEventDTO.DurationInMinutes) : lifeEventDTO.To.Value).FromIanaTimeZone(timeZone);
+                var utcFrom = lifeEventDTO.From.HasValue
+                    ? lifeEventDTO.From.Value.FromIanaTimeZone(timeZone)
+                    : DateTime.UtcNow.AddMinutes(-lifeEventDTO.DurationInMinutes);
+                var utcTo = lifeEventDTO.To.HasValue
+                    ? lifeEventDTO.To.Value.FromIanaTimeZone(timeZone)
+                    : utcFrom.AddMinutes(lifeEventDTO.DurationInMinutes);
+                lifeEvent.From = utcFrom;
+                lifeEvent.To = utcTo;
                 lifeEvent.Title = lifeEventDTO.Title;
                 lifeEvent.Description = lifeEventDTO.Description;
                 lifeEvent.Location = lifeEventDTO.Location;
