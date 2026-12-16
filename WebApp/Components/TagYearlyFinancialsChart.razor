@@ -1,0 +1,159 @@
+@using Domain
+@using Plotly.Blazor
+@using Plotly.Blazor.LayoutLib
+@using Plotly.Blazor.Traces
+@using Plotly.Blazor.Interop
+@using Helper
+@inject LifeEventsRepository LifeEventsRepository
+@inject UsersRepository UsersRepository
+@inject IDialogService DialogService
+
+<MudSelect T="int"
+		   Label="Year"
+		   Value="@SelectedYear"
+		   ValueChanged="OnYearChanged"
+		   Class="mb-3"
+		   Style="max-width:180px">
+	@for (var year = DateTime.Today.Year; year >= 2023; year--)
+	{
+		var selectableYear = year;
+		<MudSelectItem T="int" Value="@selectableYear">@selectableYear</MudSelectItem>
+	}
+</MudSelect>
+
+@if (IsLoading)
+{
+	<div class="d-flex justify-center pa-4">
+		<MudProgressCircular Indeterminate="true" />
+	</div>
+}
+else
+{
+	<PlotlyChart @key="SelectedYear"
+				 @ref="Chart"
+				 Data="@Data"
+				 Layout="@ChartLayout"
+				 ClickAction="OnBarClicked"
+				 AfterRender="OnChartRendered"
+				 Style="width:100%;height:22rem;" />
+}
+
+@code {
+	[Parameter]
+	public int TagId { get; set; }
+
+	private PlotlyChart Chart = default!;
+	private int SelectedYear { get; set; } = DateTime.Today.Year;
+	private int? LoadedTagId { get; set; }
+	private bool IsLoading { get; set; }
+	private IList<ITrace> Data { get; set; } = new List<ITrace>();
+	private Layout ChartLayout { get; set; } = new();
+	private List<(LifeEventRDTO LifeEvent, DateTime LocalDate)> EventsForYear { get; set; } = new();
+	private string UserTimeZone { get; set; } = string.Empty;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		if (LoadedTagId != TagId)
+		{
+			await LoadYearAsync();
+		}
+	}
+	private async void OnChartRendered()
+	{
+		await Chart.SubscribeClickEvent();
+	}
+	private async Task OnYearChanged(int year)
+	{
+		SelectedYear = year;
+		await LoadYearAsync();
+	}
+
+	private async Task LoadYearAsync()
+	{
+		IsLoading = true;
+		try
+		{
+			var from = new DateTime(SelectedYear, 1, 1);
+			var to = from.AddYears(1);
+			var user = await UsersRepository.Get();
+			UserTimeZone = user.TimeZone;
+			var lifeEvents = await LifeEventsRepository.GetAllForTag(TagId, from, to);
+			EventsForYear = lifeEvents
+				.Where(item => item.From.HasValue)
+				.Select(item => (LifeEvent: item, LocalDate: item.From!.Value.ToIanaTimeZone(UserTimeZone)))
+				.Where(item => item.LocalDate.Year == SelectedYear)
+				.ToList();
+			var months = Enumerable.Range(1, 12).ToArray();
+
+			var income = months.Select(month => (object)(double)EventsForYear
+				.Where(item => item.LocalDate.Month == month
+							   && item.LifeEvent.MoneyTransaction?.Type == MoneyTransactionTypeEnum.Income)
+				.Sum(item => item.LifeEvent.MoneyTransaction!.Amount)).ToArray();
+
+			var expenses = months.Select(month => (object)(double)EventsForYear
+				.Where(item => item.LocalDate.Month == month
+							   && item.LifeEvent.MoneyTransaction?.Type == MoneyTransactionTypeEnum.Expense)
+				.Sum(item => item.LifeEvent.MoneyTransaction!.Amount)).ToArray();
+
+			Data = new List<ITrace>
+			{
+				new Bar
+				{
+					Name = "Income",
+					X = months.Select(month => (object)new DateTime(SelectedYear, month, 1).ToString("MMM")).ToArray(),
+					Y = income
+				},
+				new Bar
+				{
+					Name = "Expenses",
+					X = months.Select(month => (object)new DateTime(SelectedYear, month, 1).ToString("MMM")).ToArray(),
+					Y = expenses
+				}
+			};
+
+			ChartLayout = new Layout
+			{
+				Title = new Title { Text = $"Monthly Income and Expenses ({SelectedYear})" },
+				BarMode = Plotly.Blazor.LayoutLib.BarModeEnum.Group
+			};
+			LoadedTagId = TagId;
+		}
+		finally
+		{
+			IsLoading = false;
+		}
+	}
+
+	private void OnBarClicked(IEnumerable<EventDataPoint> eventData)
+	{
+		var point = eventData.FirstOrDefault();
+		if (point == null
+			|| !int.TryParse(point.PointNumber?.ToString(), out var pointNumber)
+			|| !int.TryParse(point.CurveNumber?.ToString(), out var curveNumber)
+			|| pointNumber is < 0 or > 11
+			|| curveNumber is < 0 or > 1)
+		{
+			return;
+		}
+
+		var month = pointNumber + 1;
+		var transactionType = curveNumber == 0
+			? MoneyTransactionTypeEnum.Income
+			: MoneyTransactionTypeEnum.Expense;
+		var lifeEvents = EventsForYear
+			.Where(item => item.LocalDate.Month == month && item.LifeEvent.MoneyTransaction?.Type == transactionType)
+			.Select(item => item.LifeEvent)
+			.ToList();
+		var parameters = new DialogParameters
+		{
+			{ nameof(TagMonthlyEventsDialog.LifeEvents), lifeEvents },
+			{ nameof(TagMonthlyEventsDialog.TimeZone), UserTimeZone }
+		};
+		var monthLabel = new DateTime(SelectedYear, month, 1).ToString("MMMM yyyy");
+
+		DialogService.Show<TagMonthlyEventsDialog>(
+			$"{transactionType} - {monthLabel}",
+			parameters,
+			new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true });
+	}
+}
